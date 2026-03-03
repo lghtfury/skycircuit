@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkyCircuit</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; width: 100%; overflow: hidden; }
+    
+    #game-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      background: linear-gradient(180deg, #0a0a1a 0%, #1a0a2e 50%, #2d1b4e 100%);
+    }
+    
+    canvas { display: block; }
+    
+    .ui-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      font-family: 'Orbitron', 'Segoe UI', sans-serif;
+    }
+    
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 20px;
+    }
+    
+    .score-panel {
+      background: linear-gradient(135deg, rgba(0, 255, 255, 0.1) 0%, rgba(255, 0, 255, 0.1) 100%);
+      border: 2px solid rgba(0, 255, 255, 0.5);
+      border-radius: 15px;
+      padding: 15px 25px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 0 30px rgba(0, 255, 255, 0.3), inset 0 0 20px rgba(0, 255, 255, 0.1);
+    }
+    
+    .score-label {
+      color: rgba(0, 255, 255, 0.7);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      margin-bottom: 5px;
+    }
+    
+    .score-value {
+      color: #00ffff;
+      font-size: 48px;
+      font-weight: bold;
+      text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff;
+    }
+    
+    .game-title {
+      color: #ff00ff;
+      font-size: 28px;
+      font-weight: bold;
+      text-shadow: 0 0 20px #ff00ff, 0 0 40px #ff00ff;
+      letter-spacing: 5px;
+      text-align: center;
+    }
+    
+    .boost-panel {
+      background: linear-gradient(135deg, rgba(255, 0, 255, 0.1) 0%, rgba(255, 100, 0, 0.1) 100%);
+      border: 2px solid rgba(255, 0, 255, 0.5);
+      border-radius: 15px;
+      padding: 15px 25px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 0 30px rgba(255, 0, 255, 0.3);
+    }
+    
+    .boost-label {
+      color: rgba(255, 0, 255, 0.7);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      margin-bottom: 8px;
+    }
+    
+    .boost-bar-container {
+      width: 150px;
+      height: 20px;
+      background: rgba(0, 0, 0, 0.5);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 0, 255, 0.3);
+    }
+    
+    .boost-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #ff00ff, #ff6600);
+      border-radius: 10px;
+      transition: width 0.1s ease;
+      box-shadow: 0 0 15px #ff00ff;
+    }
+    
+    .bottom-bar {
+      position: absolute;
+      bottom: 20px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      pointer-events: auto;
+    }
+    
+    .control-btn {
+      background: linear-gradient(135deg, rgba(0, 255, 255, 0.2) 0%, rgba(255, 0, 255, 0.2) 100%);
+      border: 2px solid rgba(0, 255, 255, 0.5);
+      border-radius: 10px;
+      padding: 12px 24px;
+      color: #00ffff;
+      font-size: 14px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(10px);
+      font-family: inherit;
+    }
+    
+    .control-btn:hover {
+      background: linear-gradient(135deg, rgba(0, 255, 255, 0.4) 0%, rgba(255, 0, 255, 0.4) 100%);
+      box-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+      transform: translateY(-2px);
+    }
+    
+    .control-btn.active {
+      background: linear-gradient(135deg, rgba(255, 200, 0, 0.4) 0%, rgba(255, 100, 0, 0.4) 100%);
+      border-color: #ffcc00;
+      color: #ffcc00;
+    }
+    
+    .controls-hint {
+      position: absolute;
+      bottom: 80px;
+      left: 20px;
+      background: rgba(0, 0, 0, 0.7);
+      border: 1px solid rgba(0, 255, 255, 0.3);
+      border-radius: 10px;
+      padding: 15px;
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 11px;
+      line-height: 1.8;
+      backdrop-filter: blur(5px);
+    }
+    
+    .controls-hint span {
+      color: #00ffff;
+      font-weight: bold;
+    }
+    
+    .crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 30px;
+      height: 30px;
+      pointer-events: none;
+    }
+    
+    .crosshair::before,
+    .crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(0, 255, 255, 0.8);
+      box-shadow: 0 0 10px #00ffff;
+    }
+    
+    .crosshair::before {
+      width: 2px;
+      height: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    
+    .crosshair::after {
+      width: 100%;
+      height: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    
+    .message {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #00ffff;
+      font-size: 36px;
+      font-weight: bold;
+      text-shadow: 0 0 30px #00ffff, 0 0 60px #00ffff;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      text-align: center;
+    }
+    
+    .message.show {
+      opacity: 1;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+    
+    .click-to-start {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #00ffff;
+      font-size: 24px;
+      text-shadow: 0 0 20px #00ffff;
+      animation: pulse 2s infinite;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="https://cdn.tailwindcss.com/3.4.17" type="text/javascript"></script>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div id="game-container">
+   <div class="ui-overlay">
+    <div class="top-bar">
+     <div class="score-panel">
+      <div class="score-label">
+       Score
+      </div>
+      <div class="score-value" id="score">
+       0
+      </div>
+     </div>
+     <div class="game-title" id="game-title">
+      SKYCIRCUIT
+     </div>
+     <div class="boost-panel">
+      <div class="boost-label">
+       Boost
+      </div>
+      <div class="boost-bar-container">
+       <div class="boost-bar" id="boost-bar" style="width: 100%"></div>
+      </div>
+     </div>
+    </div>
+    <div class="crosshair"></div>
+    <div class="controls-hint">
+     <span>WASD</span> Move &nbsp;|&nbsp; <span>Mouse</span> Look<br><span>Space</span> Jump &nbsp;|&nbsp; <span>Shift</span> Boost<br><span>Click</span> Strike Orb
+    </div>
+    <div class="bottom-bar">
+     <button class="control-btn" id="reset-btn">Reset Orb</button> <button class="control-btn" id="slowmo-btn">Slow Motion</button>
+    </div>
+    <div class="message" id="message"></div>
+    <div class="click-to-start" id="start-prompt">
+     Click to Start
+    </div>
+   </div>
+  </div>
+  <script>
+    // Configuration
+    const defaultConfig = {
+      game_title: 'SKYCIRCUIT',
+      background_color: '#0a0a1a',
+      accent_color: '#00ffff',
+      secondary_color: '#ff00ff',
+      text_color: '#ffffff',
+      surface_color: '#1a0a2e'
+    };
+
+    let config = { ...defaultConfig };
+
+    // Initialize Element SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (newConfig) => {
+          config = { ...defaultConfig, ...newConfig };
+          document.getElementById('game-title').textContent = config.game_title || defaultConfig.game_title;
+        },
+        mapToCapabilities: (cfg) => ({
+          recolorables: [
+            {
+              get: () => cfg.background_color || defaultConfig.background_color,
+              set: (v) => { cfg.background_color = v; window.elementSdk.setConfig({ background_color: v }); }
+            },
+            {
+              get: () => cfg.accent_color || defaultConfig.accent_color,
+              set: (v) => { cfg.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); }
+            },
+            {
+              get: () => cfg.secondary_color || defaultConfig.secondary_color,
+              set: (v) => { cfg.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); }
+            },
+            {
+              get: () => cfg.text_color || defaultConfig.text_color,
+              set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+            },
+            {
+              get: () => cfg.surface_color || defaultConfig.surface_color,
+              set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+            }
+          ],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (cfg) => new Map([
+          ['game_title', cfg.game_title || defaultConfig.game_title]
+        ])
+      });
+    }
+
+    // Game State
+    let scene, camera, renderer;
+    let player, hoverboard, orb, ring;
+    let playerVelocity = new THREE.Vector3();
+    let orbVelocity = new THREE.Vector3();
+    let score = 0;
+    let boost = 100;
+    let isPointerLocked = false;
+    let slowMotion = false;
+    let timeScale = 1;
+    
+    const keys = { w: false, a: false, s: false, d: false, space: false, shift: false };
+    let mouseX = 0, mouseY = 0;
+    let cameraRotationX = 0, cameraRotationY = 0;
+    
+    // Physics constants
+    const GRAVITY = -25;
+    const PLAYER_SPEED = 0.8;
+    const BOOST_SPEED = 1.6;
+    const JUMP_FORCE = 15;
+    const ORB_MASS = 1;
+    const ORB_BOUNCE = 0.7;
+    const STRIKE_FORCE = 40;
+    const HOVER_HEIGHT = 2;
+    const DRIFT_FACTOR = 0.92;
+    
+    // Trail particles for orb
+    let orbTrail = [];
+    const MAX_TRAIL = 30;
+
+    function init() {
+      const container = document.getElementById('game-container');
+      
+      // Scene setup
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x0a0a1a, 0.008);
+      
+      // Camera
+      camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+      camera.position.set(0, 5, 10);
+      
+      // Renderer
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.insertBefore(renderer.domElement, container.firstChild);
+      
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0x404060, 0.5);
+      scene.add(ambientLight);
+      
+      const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      mainLight.position.set(50, 100, 50);
+      mainLight.castShadow = true;
+      mainLight.shadow.mapSize.width = 2048;
+      mainLight.shadow.mapSize.height = 2048;
+      mainLight.shadow.camera.near = 0.5;
+      mainLight.shadow.camera.far = 500;
+      mainLight.shadow.camera.left = -100;
+      mainLight.shadow.camera.right = 100;
+      mainLight.shadow.camera.top = 100;
+      mainLight.shadow.camera.bottom = -100;
+      scene.add(mainLight);
+      
+      // Cyan point light
+      const cyanLight = new THREE.PointLight(0x00ffff, 1, 100);
+      cyanLight.position.set(-20, 20, -20);
+      scene.add(cyanLight);
+      
+      // Magenta point light
+      const magentaLight = new THREE.PointLight(0xff00ff, 1, 100);
+      magentaLight.position.set(20, 20, 20);
+      scene.add(magentaLight);
+      
+      createArena();
+      createPlayer();
+      createOrb();
+      createRing();
+      createSkybox();
+      
+      // Event listeners
+      document.addEventListener('keydown', onKeyDown);
+      document.addEventListener('keyup', onKeyUp);
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('click', onClick);
+      document.addEventListener('pointerlockchange', onPointerLockChange);
+      
+      document.getElementById('reset-btn').addEventListener('click', resetOrb);
+      document.getElementById('slowmo-btn').addEventListener('click', toggleSlowMotion);
+      document.getElementById('start-prompt').addEventListener('click', requestPointerLock);
+      
+      window.addEventListener('resize', onWindowResize);
+      
+      animate();
+    }
+
+    function createArena() {
+      // Main platform
+      const platformGeometry = new THREE.CylinderGeometry(40, 45, 3, 32);
+      const platformMaterial = new THREE.MeshStandardMaterial({
+        color: 0x1a1a2e,
+        metalness: 0.8,
+        roughness: 0.2,
+        emissive: 0x0a0a1a,
+        emissiveIntensity: 0.5
+      });
+      const platform = new THREE.Mesh(platformGeometry, platformMaterial);
+      platform.position.y = -1.5;
+      platform.receiveShadow = true;
+      scene.add(platform);
+      
+      // Platform edge glow
+      const edgeGeometry = new THREE.TorusGeometry(42, 0.3, 16, 64);
+      const edgeMaterial = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+      const edge = new THREE.Mesh(edgeGeometry, edgeMaterial);
+      edge.rotation.x = Math.PI / 2;
+      edge.position.y = 0;
+      scene.add(edge);
+      
+      // Inner rings on platform
+      for (let i = 0; i < 3; i++) {
+        const ringGeo = new THREE.TorusGeometry(15 + i * 8, 0.15, 8, 64);
+        const ringMat = new THREE.MeshBasicMaterial({ 
+          color: i % 2 === 0 ? 0x00ffff : 0xff00ff,
+          transparent: true,
+          opacity: 0.5
+        });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.rotation.x = Math.PI / 2;
+        ringMesh.position.y = 0.01;
+        scene.add(ringMesh);
+      }
+      
+      // Floating platforms
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const radius = 60 + Math.random() * 20;
+        const floatPlatGeo = new THREE.BoxGeometry(8, 1, 8);
+        const floatPlatMat = new THREE.MeshStandardMaterial({
+          color: 0x2a1a4e,
+          metalness: 0.7,
+          roughness: 0.3,
+          emissive: 0xff00ff,
+          emissiveIntensity: 0.1
+        });
+        const floatPlat = new THREE.Mesh(floatPlatGeo, floatPlatMat);
+        floatPlat.position.set(
+          Math.cos(angle) * radius,
+          Math.random() * 20 - 5,
+          Math.sin(angle) * radius
+        );
+        floatPlat.rotation.y = Math.random() * Math.PI;
+        scene.add(floatPlat);
+      }
+      
+      // Grid lines on platform
+      const gridHelper = new THREE.GridHelper(80, 40, 0x00ffff, 0x1a1a3e);
+      gridHelper.position.y = 0.02;
+      gridHelper.material.opacity = 0.3;
+      gridHelper.material.transparent = true;
+      scene.add(gridHelper);
+    }
+
+    function createPlayer() {
+      // Player group
+      player = new THREE.Group();
+      player.position.set(0, HOVER_HEIGHT, 0);
+      
+      // Hoverboard
+      const boardGeometry = new THREE.BoxGeometry(0.8, 0.15, 2.5);
+      const boardMaterial = new THREE.MeshStandardMaterial({
+        color: 0x2a2a4a,
+        metalness: 0.9,
+        roughness: 0.1,
+        emissive: 0x00ffff,
+        emissiveIntensity: 0.3
+      });
+      hoverboard = new THREE.Mesh(boardGeometry, boardMaterial);
+      hoverboard.castShadow = true;
+      player.add(hoverboard);
+      
+      // Board glow strips
+      const stripGeometry = new THREE.BoxGeometry(0.1, 0.05, 2.3);
+      const stripMaterial = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+      const leftStrip = new THREE.Mesh(stripGeometry, stripMaterial);
+      leftStrip.position.set(-0.35, -0.05, 0);
+      hoverboard.add(leftStrip);
+      
+      const rightStrip = new THREE.Mesh(stripGeometry, stripMaterial);
+      rightStrip.position.set(0.35, -0.05, 0);
+      hoverboard.add(rightStrip);
+      
+      // Hover effect (glow underneath)
+      const hoverGlowGeometry = new THREE.PlaneGeometry(1.2, 3);
+      const hoverGlowMaterial = new THREE.MeshBasicMaterial({
+        color: 0x00ffff,
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide
+      });
+      const hoverGlow = new THREE.Mesh(hoverGlowGeometry, hoverGlowMaterial);
+      hoverGlow.rotation.x = Math.PI / 2;
+      hoverGlow.position.y = -HOVER_HEIGHT + 0.1;
+      hoverGlow.name = 'hoverGlow';
+      player.add(hoverGlow);
+      
+      // Player body (simplified humanoid)
+      const bodyGeometry = new THREE.CapsuleGeometry(0.3, 1, 8, 16);
+      const bodyMaterial = new THREE.MeshStandardMaterial({
+        color: 0x4a4a6a,
+        metalness: 0.5,
+        roughness: 0.5
+      });
+      const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+      body.position.y = 1;
+      body.castShadow = true;
+      player.add(body);
+      
+      // Helmet
+      const helmetGeometry = new THREE.SphereGeometry(0.25, 16, 16);
+      const helmetMaterial = new THREE.MeshStandardMaterial({
+        color: 0x1a1a2e,
+        metalness: 0.9,
+        roughness: 0.1,
+        emissive: 0xff00ff,
+        emissiveIntensity: 0.2
+      });
+      const helmet = new THREE.Mesh(helmetGeometry, helmetMaterial);
+      helmet.position.y = 1.8;
+      player.add(helmet);
+      
+      // Visor
+      const visorGeometry = new THREE.BoxGeometry(0.4, 0.1, 0.05);
+      const visorMaterial = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+      const visor = new THREE.Mesh(visorGeometry, visorMaterial);
+      visor.position.set(0, 1.8, 0.22);
+      player.add(visor);
+      
+      scene.add(player);
+    }
+
+    function createOrb() {
+      // Energy orb group
+      orb = new THREE.Group();
+      orb.position.set(5, 3, 0);
+      
+      // Core sphere
+      const coreGeometry = new THREE.SphereGeometry(0.5, 32, 32);
+      const coreMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffff00,
+        transparent: true,
+        opacity: 0.9
+      });
+      const core = new THREE.Mesh(coreGeometry, coreMaterial);
+      orb.add(core);
+      
+      // Outer glow
+      const glowGeometry = new THREE.SphereGeometry(0.7, 32, 32);
+      const glowMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffaa00,
+        transparent: true,
+        opacity: 0.3
+      });
+      const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+      orb.add(glow);
+      
+      // Energy rings around orb
+      for (let i = 0; i < 3; i++) {
+        const ringGeo = new THREE.TorusGeometry(0.6 + i * 0.15, 0.02, 8, 32);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xffff00,
+          transparent: true,
+          opacity: 0.6 - i * 0.15
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.random() * Math.PI;
+        ring.rotation.y = Math.random() * Math.PI;
+        ring.name = 'energyRing' + i;
+        orb.add(ring);
+      }
+      
+      // Point light for orb
+      const orbLight = new THREE.PointLight(0xffaa00, 2, 15);
+      orb.add(orbLight);
+      
+      scene.add(orb);
+    }
+
+    function createRing() {
+      // Scoring ring group
+      ring = new THREE.Group();
+      ring.position.set(0, 12, -25);
+      
+      // Main ring torus
+      const ringGeometry = new THREE.TorusGeometry(5, 0.3, 16, 64);
+      const ringMaterial = new THREE.MeshStandardMaterial({
+        color: 0x00ffff,
+        metalness: 0.9,
+        roughness: 0.1,
+        emissive: 0x00ffff,
+        emissiveIntensity: 0.5
+      });
+      const mainRing = new THREE.Mesh(ringGeometry, ringMaterial);
+      ring.add(mainRing);
+      
+      // Inner glow ring
+      const innerGlowGeo = new THREE.TorusGeometry(4.5, 0.1, 8, 64);
+      const innerGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xff00ff,
+        transparent: true,
+        opacity: 0.7
+      });
+      const innerGlow = new THREE.Mesh(innerGlowGeo, innerGlowMat);
+      ring.add(innerGlow);
+      
+      // Outer glow ring
+      const outerGlowGeo = new THREE.TorusGeometry(5.5, 0.1, 8, 64);
+      const outerGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xff00ff,
+        transparent: true,
+        opacity: 0.5
+      });
+      const outerGlow = new THREE.Mesh(outerGlowGeo, outerGlowMat);
+      ring.add(outerGlow);
+      
+      // Ring supports (decorative)
+      for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2;
+        const supportGeo = new THREE.BoxGeometry(0.3, 0.3, 1.5);
+        const supportMat = new THREE.MeshStandardMaterial({
+          color: 0x2a2a4a,
+          metalness: 0.8,
+          roughness: 0.2
+        });
+        const support = new THREE.Mesh(supportGeo, supportMat);
+        support.position.set(
+          Math.cos(angle) * 5.8,
+          Math.sin(angle) * 5.8,
+          0
+        );
+        support.lookAt(ring.position);
+        ring.add(support);
+      }
+      
+      // Ring point light
+      const ringLight = new THREE.PointLight(0x00ffff, 3, 20);
+      ring.add(ringLight);
+      
+      scene.add(ring);
+    }
+
+    function createSkybox() {
+      // Stars
+      const starGeometry = new THREE.BufferGeometry();
+      const starCount = 2000;
+      const positions = new Float32Array(starCount * 3);
+      const colors = new Float32Array(starCount * 3);
+      
+      for (let i = 0; i < starCount; i++) {
+        const radius = 200 + Math.random() * 300;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI;
+        
+        positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = radius * Math.cos(phi);
+        positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+        
+        // Vary star colors between cyan, white, and magenta
+        const colorChoice = Math.random();
+        if (colorChoice < 0.33) {
+          colors[i * 3] = 0; colors[i * 3 + 1] = 1; colors[i * 3 + 2] = 1;
+        } else if (colorChoice < 0.66) {
+          colors[i * 3] = 1; colors[i * 3 + 1] = 1; colors[i * 3 + 2] = 1;
+        } else {
+          colors[i * 3] = 1; colors[i * 3 + 1] = 0; colors[i * 3 + 2] = 1;
+        }
+      }
+      
+      starGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      starGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      
+      const starMaterial = new THREE.PointsMaterial({
+        size: 1.5,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.8
+      });
+      
+      const stars = new THREE.Points(starGeometry, starMaterial);
+      scene.add(stars);
+      
+      // Distant nebula clouds
+      for (let i = 0; i < 5; i++) {
+        const nebulaGeo = new THREE.SphereGeometry(50 + Math.random() * 30, 8, 8);
+        const nebulaMat = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0x4a0066 : 0x006666,
+          transparent: true,
+          opacity: 0.1,
+          side: THREE.BackSide
+        });
+        const nebula = new THREE.Mesh(nebulaGeo, nebulaMat);
+        nebula.position.set(
+          (Math.random() - 0.5) * 300,
+          (Math.random() - 0.5) * 200,
+          -150 - Math.random() * 150
+        );
+        scene.add(nebula);
+      }
+    }
+
+    function onKeyDown(event) {
+      if (!isPointerLocked) return;
+      const key = event.key.toLowerCase();
+      if (keys.hasOwnProperty(key)) keys[key] = true;
+      if (event.code === 'Space') { keys.space = true; event.preventDefault(); }
+      if (event.shiftKey) keys.shift = true;
+    }
+
+    function onKeyUp(event) {
+      const key = event.key.toLowerCase();
+      if (keys.hasOwnProperty(key)) keys[key] = false;
+      if (event.code === 'Space') keys.space = false;
+      if (!event.shiftKey) keys.shift = false;
+    }
+
+    function onMouseMove(event) {
+      if (!isPointerLocked) return;
+      cameraRotationY -= event.movementX * 0.002;
+      cameraRotationX -= event.movementY * 0.002;
+      cameraRotationX = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, cameraRotationX));
+    }
+
+    function onClick(event) {
+      if (!isPointerLocked) {
+        requestPointerLock();
+        return;
+      }
+      strikeOrb();
+    }
+
+    function requestPointerLock() {
+      const container = document.getElementById('game-container');
+      if (container.requestPointerLock) {
+        container.requestPointerLock().catch(err => console.log('Pointer lock request failed:', err));
+      }
+    }
+
+    function onPointerLockChange() {
+      isPointerLocked = !!document.pointerLockElement;
+      document.getElementById('start-prompt').style.display = isPointerLocked ? 'none' : 'block';
+    }
+
+    function strikeOrb() {
+      const playerPos = player.position.clone();
+      const orbPos = orb.position.clone();
+      const distance = playerPos.distanceTo(orbPos);
+      
+      if (distance < 4) {
+        // Calculate strike direction based on camera facing
+        const direction = new THREE.Vector3(0, 0, -1);
+        direction.applyQuaternion(camera.quaternion);
+        direction.y = Math.max(0.3, direction.y + 0.5); // Add upward component
+        direction.normalize();
+        
+        // Transfer momentum from player to orb
+        const playerMomentum = playerVelocity.clone().multiplyScalar(0.5);
+        orbVelocity.copy(direction.multiplyScalar(STRIKE_FORCE)).add(playerMomentum);
+        
+        showMessage('STRIKE!', 500);
+      }
+    }
+
+    function resetOrb() {
+      orb.position.set(player.position.x + 3, 3, player.position.z);
+      orbVelocity.set(0, 0, 0);
+    }
+
+    function toggleSlowMotion() {
+      slowMotion = !slowMotion;
+      timeScale = slowMotion ? 0.25 : 1;
+      document.getElementById('slowmo-btn').classList.toggle('active', slowMotion);
+    }
+
+    function showMessage(text, duration) {
+      const messageEl = document.getElementById('message');
+      messageEl.textContent = text;
+      messageEl.classList.add('show');
+      setTimeout(() => messageEl.classList.remove('show'), duration);
+    }
+
+    function updatePlayer(delta) {
+      const adjustedDelta = delta * timeScale;
+      
+      // Calculate movement direction based on camera
+      const moveDirection = new THREE.Vector3();
+      const cameraDirection = new THREE.Vector3();
+      camera.getWorldDirection(cameraDirection);
+      cameraDirection.y = 0;
+      cameraDirection.normalize();
+      
+      const rightDirection = new THREE.Vector3();
+      rightDirection.crossVectors(cameraDirection, new THREE.Vector3(0, 1, 0));
+      
+      // Input handling
+      if (keys.w) moveDirection.add(cameraDirection);
+      if (keys.s) moveDirection.sub(cameraDirection);
+      if (keys.a) moveDirection.sub(rightDirection);
+      if (keys.d) moveDirection.add(rightDirection);
+      
+      if (moveDirection.length() > 0) {
+        moveDirection.normalize();
+        
+        // Apply speed based on boost
+        let speed = PLAYER_SPEED;
+        if (keys.shift && boost > 0) {
+          speed = BOOST_SPEED;
+          boost = Math.max(0, boost - 30 * adjustedDelta);
+        }
+        
+        // Apply acceleration with drift
+        playerVelocity.x += moveDirection.x * speed * adjustedDelta * 60;
+        playerVelocity.z += moveDirection.z * speed * adjustedDelta * 60;
+      }
+      
+      // Apply drift/friction
+      playerVelocity.x *= DRIFT_FACTOR;
+      playerVelocity.z *= DRIFT_FACTOR;
+      
+      // Clamp horizontal velocity
+      const maxSpeed = keys.shift ? 25 : 15;
+      const horizontalVel = new THREE.Vector2(playerVelocity.x, playerVelocity.z);
+      if (horizontalVel.length() > maxSpeed) {
+        horizontalVel.normalize().multiplyScalar(maxSpeed);
+        playerVelocity.x = horizontalVel.x;
+        playerVelocity.z = horizontalVel.y;
+      }
+      
+      // Jump
+      if (keys.space && player.position.y <= HOVER_HEIGHT + 0.1) {
+        playerVelocity.y = JUMP_FORCE;
+      }
+      
+      // Gravity
+      if (player.position.y > HOVER_HEIGHT) {
+        playerVelocity.y += GRAVITY * adjustedDelta;
+      } else {
+        playerVelocity.y = 0;
+        player.position.y = HOVER_HEIGHT;
+      }
+      
+      // Update position
+      player.position.add(playerVelocity.clone().multiplyScalar(adjustedDelta));
+      
+      // Keep player on platform
+      const distFromCenter = new THREE.Vector2(player.position.x, player.position.z).length();
+      if (distFromCenter > 38) {
+        const angle = Math.atan2(player.position.z, player.position.x);
+        player.position.x = Math.cos(angle) * 38;
+        player.position.z = Math.sin(angle) * 38;
+        // Bounce off edge
+        const normal = new THREE.Vector3(-Math.cos(angle), 0, -Math.sin(angle));
+        playerVelocity.reflect(normal).multiplyScalar(0.5);
+      }
+      
+      // Recharge boost
+      if (!keys.shift) {
+        boost = Math.min(100, boost + 15 * adjustedDelta);
+      }
+      
+      // Update boost UI
+      document.getElementById('boost-bar').style.width = boost + '%';
+      
+      // Tilt hoverboard based on movement
+      const targetTiltX = -playerVelocity.z * 0.02;
+      const targetTiltZ = playerVelocity.x * 0.02;
+      hoverboard.rotation.x += (targetTiltX - hoverboard.rotation.x) * 0.1;
+      hoverboard.rotation.z += (targetTiltZ - hoverboard.rotation.z) * 0.1;
+      
+      // Rotate player to face movement direction
+      if (playerVelocity.length() > 0.5) {
+        const targetRotation = Math.atan2(playerVelocity.x, playerVelocity.z);
+        player.rotation.y += (targetRotation - player.rotation.y) * 0.1;
+      }
+      
+      // Hover glow intensity based on height
+      const hoverGlow = player.getObjectByName('hoverGlow');
+      if (hoverGlow) {
+        const heightFactor = Math.max(0, 1 - (player.position.y - HOVER_HEIGHT) / 10);
+        hoverGlow.material.opacity = 0.3 * heightFactor;
+        hoverGlow.position.y = -player.position.y + 0.1;
+      }
+    }
+
+    function updateOrb(delta) {
+      const adjustedDelta = delta * timeScale;
+      
+      // Apply gravity
+      orbVelocity.y += GRAVITY * ORB_MASS * adjustedDelta;
+      
+      // Air resistance
+      orbVelocity.multiplyScalar(0.995);
+      
+      // Update position
+      orb.position.add(orbVelocity.clone().multiplyScalar(adjustedDelta));
+      
+      // Ground collision
+      if (orb.position.y < 0.5) {
+        orb.position.y = 0.5;
+        orbVelocity.y *= -ORB_BOUNCE;
+        orbVelocity.x *= 0.8;
+        orbVelocity.z *= 0.8;
+      }
+      
+      // Keep orb on platform
+      const distFromCenter = new THREE.Vector2(orb.position.x, orb.position.z).length();
+      if (distFromCenter > 40) {
+        // Orb fell off - reset
+        showMessage('ORB RESET', 1000);
+        resetOrb();
+      }
+      
+      // Rotate energy rings
+      orb.children.forEach((child, i) => {
+        if (child.name && child.name.startsWith('energyRing')) {
+          child.rotation.x += 0.02 * (i + 1) * timeScale;
+          child.rotation.y += 0.03 * (i + 1) * timeScale;
+        }
+      });
+      
+      // Trail effect
+      if (orbVelocity.length() > 5) {
+        const trailParticle = new THREE.Mesh(
+          new THREE.SphereGeometry(0.15, 8, 8),
+          new THREE.MeshBasicMaterial({
+            color: 0xffaa00,
+            transparent: true,
+            opacity: 0.6
+          })
+        );
+        trailParticle.position.copy(orb.position);
+        trailParticle.userData.life = 1;
+        scene.add(trailParticle);
+        orbTrail.push(trailParticle);
+        
+        if (orbTrail.length > MAX_TRAIL) {
+          const old = orbTrail.shift();
+          scene.remove(old);
+          old.geometry.dispose();
+          old.material.dispose();
+        }
+      }
+      
+      // Update trail
+      orbTrail.forEach((particle, index) => {
+        particle.userData.life -= adjustedDelta * 2;
+        particle.material.opacity = particle.userData.life * 0.6;
+        particle.scale.setScalar(particle.userData.life);
+        
+        if (particle.userData.life <= 0) {
+          scene.remove(particle);
+          particle.geometry.dispose();
+          particle.material.dispose();
+          orbTrail.splice(index, 1);
+        }
+      });
+      
+      // Check ring scoring
+      checkRingScore();
+    }
+
+    function checkRingScore() {
+      const ringPos = ring.position.clone();
+      const orbPos = orb.position.clone();
+      
+      // Check if orb is passing through ring plane
+      const ringNormal = new THREE.Vector3(0, 0, 1); // Ring faces forward
+      const toOrb = orbPos.clone().sub(ringPos);
+      
+      // Distance to ring center on the ring plane
+      const distanceInPlane = Math.sqrt(
+        Math.pow(toOrb.x, 2) + Math.pow(toOrb.y, 2)
+      );
+      
+      // Check if orb is within ring radius and near the ring plane
+      const ringRadius = 5;
+      const planeDistance = Math.abs(toOrb.z);
+      
+      if (distanceInPlane < ringRadius - 0.5 && planeDistance < 1 && orbVelocity.z < -5) {
+        // Score!
+        score += 100;
+        document.getElementById('score').textContent = score;
+        showMessage('SCORE! +100', 1500);
+        
+        // Flash ring
+        ring.children.forEach(child => {
+          if (child.material && child.material.emissive) {
+            const originalEmissive = child.material.emissiveIntensity;
+            child.material.emissiveIntensity = 2;
+            setTimeout(() => {
+              child.material.emissiveIntensity = originalEmissive;
+            }, 300);
+          }
+        });
+        
+        // Reset orb after score
+        setTimeout(resetOrb, 1000);
+      }
+    }
+
+    function updateCamera() {
+      // Third person camera following player
+      const cameraOffset = new THREE.Vector3(0, 3, 8);
+      
+      // Apply camera rotation
+      cameraOffset.applyAxisAngle(new THREE.Vector3(1, 0, 0), cameraRotationX);
+      cameraOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraRotationY);
+      
+      const targetPosition = player.position.clone().add(cameraOffset);
+      camera.position.lerp(targetPosition, 0.1);
+      
+      // Look at player
+      const lookTarget = player.position.clone();
+      lookTarget.y += 1;
+      camera.lookAt(lookTarget);
+    }
+
+    function updateRing(time) {
+      // Gentle floating animation
+      ring.position.y = 12 + Math.sin(time * 0.5) * 0.5;
+      
+      // Rotate ring slowly
+      ring.rotation.y = time * 0.1;
+      
+      // Pulse inner rings
+      ring.children.forEach((child, i) => {
+        if (child.material && child.material.opacity !== undefined) {
+          child.material.opacity = 0.5 + Math.sin(time * 2 + i) * 0.2;
+        }
+      });
+    }
+
+    let lastTime = 0;
+    function animate(currentTime = 0) {
+      requestAnimationFrame(animate);
+      
+      const delta = Math.min((currentTime - lastTime) / 1000, 0.1);
+      lastTime = currentTime;
+      
+      if (isPointerLocked) {
+        updatePlayer(delta);
+        updateOrb(delta);
+        updateCamera();
+      }
+      
+      updateRing(currentTime / 1000);
+      
+      renderer.render(scene, camera);
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('game-container');
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    // Initialize on load
+    init();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d6a85e9c4f8a5bb',t:'MTc3MjU2MDY0MS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
